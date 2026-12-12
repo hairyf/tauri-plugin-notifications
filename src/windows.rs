@@ -198,6 +198,7 @@ pub struct WindowsPlugin {
     /// `None` when COM activator wasn't registered (unpackaged or no CLSID in
     /// config).
     com_cookie: RwLock<Option<u32>>,
+    toast_activator_clsid: Option<String>,
     #[cfg(feature = "push-notifications")]
     push_channel: RwLock<Option<PushNotificationChannel>>,
 }
@@ -677,6 +678,7 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
         click_listener_active: RwLock::new(false),
         pending_clicks: RwLock::new(Vec::new()),
         com_cookie: RwLock::new(None),
+        toast_activator_clsid: windows_config.toast_activator_clsid.clone(),
         #[cfg(feature = "push-notifications")]
         push_channel: RwLock::new(None),
     });
@@ -934,6 +936,15 @@ impl<R: Runtime> crate::NotificationsBuilder<R> {
             &HSTRING::from("launch"),
             &HSTRING::from(launch.to_string().as_str()),
         )?;
+        if let Some(clsid) = &self.plugin.toast_activator_clsid {
+            let normalized = clsid.trim_matches(|c| c == '{' || c == '}');
+            if !normalized.is_empty() {
+                toast.SetAttribute(
+                    &HSTRING::from("activatorCLSID"),
+                    &HSTRING::from(format!("{{{normalized}}}").as_str()),
+                )?;
+            }
+        };
 
         // Create <visual><binding template="ToastGeneric">
         let visual = doc.CreateElement(&HSTRING::from("visual"))?;
